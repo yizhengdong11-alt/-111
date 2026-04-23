@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智能学生成绩管理表格</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f5f5f5;
+      padding: 20px;
+      margin: 0;
+    }
+    
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      background-color: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    
+    h1 {
+      text-align: center;
+      color: #333;
+      margin-bottom: 30px;
+    }
+    
+    .form-group {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    
+    input, select, button {
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 16px;
+    }
+    
+    input {
+      flex-grow: 1;
+      min-width: 200px;
+    }
+    
+    button {
+      background-color: #4CAF50;
+      color: white;
+      border: none;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+    
+    button:hover {
+      background-color: #45a049;
+    }
+    
+    .reset-btn {
+      background-color: #f44336;
+    }
+    
+    .reset-btn:hover {
+      background-color: #da190b;
+    }
+    
+    .attendance-btn {
+      background-color: #2196F3;
+    }
+    
+    .attendance-btn:hover {
+      background-color: #0b7dda;
+    }
+    
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+    }
+    
+    th, td {
+      padding: 12px;
+      text-align: left;
+      border-bottom: 1px solid #ddd;
+    }
+    
+    th {
+      background-color: #f2f2f2;
+      font-weight: bold;
+      color: #333;
+    }
+    
+    tr:hover {
+      background-color: #f9f9f9;
+    }
+    
+    .action-buttons {
+      display: flex;
+      gap: 5px;
+    }
+    
+    .btn-small {
+      padding: 5px 10px;
+      font-size: 14px;
+      margin: 0 2px;
+    }
+    
+    .present {
+      color: green;
+      font-weight: bold;
+    }
+    
+    .absent {
+      color: red;
+      font-weight: bold;
+    }
+    
+    .late {
+      color: orange;
+      font-weight: bold;
+    }
+    
+    .status-select {
+      width: 100%;
+      padding: 5px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+    
+    .score-cell {
+      font-weight: bold;
+    }
+    
+    .positive {
+      color: green;
+    }
+    
+    .negative {
+      color: red;
+    }
+    
+    .instructions {
+      background-color: #e7f3ff;
+      padding: 15px;
+      border-radius: 5px;
+      margin-bottom: 20px;
+      border-left: 4px solid #2196F3;
+    }
+    
+    .status-badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>智能学生成绩管理表格</h1>
+    
+    <div class="instructions">
+      <p><strong>使用说明：</strong></p>
+      <ul>
+        <li>在上方输入框中输入学生姓名，点击"添加学生"按钮</li>
+        <li>点击表格中的"加分"或"扣分"按钮调整分数</li>
+        <li>使用出勤按钮更新状态并自动调整分数：<br>
+            <span class="status-badge present" style="background-color: rgba(0, 255, 0, 0.2);">出席(+10分)</span> 
+            <span class="status-badge absent" style="background-color: rgba(255, 0, 0, 0.2);">缺席(-10分)</span> 
+            <span class="status-badge late" style="background-color: rgba(255, 165, 0, 0.2);">迟到(-5分)</span>
+        </li>
+        <li>数据会自动保存，刷新页面后分数保留，但出勤状态会重置为"出席"</li>
+        <li>点击"重置所有数据"将清除所有学生信息（谨慎操作）</li>
+      </ul>
+    </div>
+    
+    <div class="form-group">
+      <input type="text" id="studentName" placeholder="输入学生姓名...">
+      <button onclick="addStudent()">添加学生</button>
+      <button class="reset-btn" onclick="resetAllData()">重置所有数据</button>
+    </div>
+    
+    <table id="studentTable">
+      <thead>
+        <tr>
+          <th>学生姓名</th>
+          <th>总分</th>
+          <th>操作</th>
+          <th>出勤状态</th>
+        </tr>
+      </thead>
+      <tbody id="studentTableBody">
+        <!-- 学生行将通过JavaScript动态添加 -->
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    // 学生数据数组
+    let students = JSON.parse(localStorage.getItem('students')) || [];
+    
+    // 页面加载时渲染表格
+    document.addEventListener('DOMContentLoaded', function() {
+      // 刷新页面时重置所有学生的出勤状态为出席
+      resetAttendanceOnLoad();
+      renderTable();
+    });
+    
+    // 刷新页面时重置出勤状态
+    function resetAttendanceOnLoad() {
+      students.forEach(student => {
+        // 仅重置状态，保留分数
+        student.attendance = 'present';
+      });
+      saveToLocalStorage();
+    }
+    
+    // 添加学生函数
+    function addStudent() {
+      const input = document.getElementById('studentName');
+      const name = input.value.trim();
+      
+      if (name === '') {
+        alert('请输入学生姓名！');
+        return;
+      }
+      
+      // 检查是否已存在同名学生
+      if (students.some(student => student.name.toLowerCase() === name.toLowerCase())) {
+        alert('该学生已存在！');
+        return;
+      }
+      
+      // 创建新学生对象
+      const newStudent = {
+        id: Date.now(), // 使用时间戳作为唯一ID
+        name: name,
+        score: 0,
+        attendance: 'present' // 默认为出席
+      };
+      
+      // 添加到数组
+      students.push(newStudent);
+      
+      // 保存到localStorage
+      saveToLocalStorage();
+      
+      // 清空输入框
+      input.value = '';
+      
+      // 重新渲染表格
+      renderTable();
+    }
+    
+    // 修改分数函数
+    function modifyScore(studentId, amount) {
+      const student = students.find(s => s.id === studentId);
+      if (student) {
+        student.score += amount;
+        saveToLocalStorage();
+        renderTable(); // 重新渲染以更新分数
+      }
+    }
+    
+    // 更新出勤状态并调整分数
+    function updateAttendance(studentId, status) {
+      const student = students.find(s => s.id === studentId);
+      if (student) {
+        // 根据当前状态计算需要调整的分数
+        let scoreAdjustment = 0;
+        
+        // 如果之前的状态不是出席，则先减去之前的分数
+        if (student.attendance === 'present') {
+          scoreAdjustment -= 10; // 从出席移除
+        } else if (student.attendance === 'absent') {
+          scoreAdjustment += 10; // 从缺席移除
+        } else if (student.attendance === 'late') {
+          scoreAdjustment += 5; // 从迟到移除
+        }
+        
+        // 根据新的状态增加分数
+        if (status === 'present') {
+          scoreAdjustment += 10; // 加上出席分数
+        } else if (status === 'absent') {
+          scoreAdjustment -= 10; // 减去缺席分数
+        } else if (status === 'late') {
+          scoreAdjustment -= 5; // 减去迟到分数
+        }
+        
+        // 更新状态
+        student.attendance = status;
+        
+        // 调整分数
+        student.score += scoreAdjustment;
+        
+        // 限制分数不低于0
+        if (student.score < 0) {
+          student.score = 0;
+        }
+        
+        // 保存到localStorage
+        saveToLocalStorage();
+        
+        // 重新渲染表格
+        renderTable();
+      }
+    }
+    
+    // 删除学生
+    function deleteStudent(studentId) {
+      if (confirm('确定要删除该学生吗？')) {
+        students = students.filter(s => s.id !== studentId);
+        saveToLocalStorage();
+        renderTable();
+      }
+    }
+    
+    // 保存数据到localStorage
+    function saveToLocalStorage() {
+      localStorage.setItem('students', JSON.stringify(students));
+    }
+    
+    // 渲染表格
+    function renderTable() {
+      const tbody = document.getElementById('studentTableBody');
+      tbody.innerHTML = ''; // 清空现有内容
+      
+      if (students.length === 0) {
+        // 如果没有学生，显示提示信息
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td colspan="4" style="text-align: center; color: #777;">暂无学生数据，请添加学生</td>
+        `;
+        tbody.appendChild(row);
+        return;
+      }
+      
+      // 为每个学生创建表格行
+      students.forEach(student => {
+        const row = document.createElement('tr');
+        
+        // 根据出勤状态设置文本和样式
+        let statusText, statusClass, statusBadgeStyle;
+        switch(student.attendance) {
+          case 'present':
+            statusText = '出席';
+            statusClass = 'present';
+            statusBadgeStyle = 'background-color: rgba(0, 255, 0, 0.2);';
+            break;
+          case 'absent':
+            statusText = '缺席';
+            statusClass = 'absent';
+            statusBadgeStyle = 'background-color: rgba(255, 0, 0, 0.2);';
+            break;
+          case 'late':
+            statusText = '迟到';
+            statusClass = 'late';
+            statusBadgeStyle = 'background-color: rgba(255, 165, 0, 0.2);';
+            break;
+          default:
+            statusText = '出席';
+            statusClass = 'present';
+            statusBadgeStyle = 'background-color: rgba(0, 255, 0, 0.2);';
+        }
+        
+        row.innerHTML = `
+          <td>${student.name}</td>
+          <td class="score-cell ${student.score >= 0 ? 'positive' : 'negative'}">${student.score}</td>
+          <td class="action-buttons">
+            <button class="btn-small" onclick="modifyScore(${student.id}, 1)">+1分</button>
+            <button class="btn-small" onclick="modifyScore(${student.id}, -1)">-1分</button>
+            <button class="btn-small" onclick="modifyScore(${student.id}, 5)">+5分</button>
+            <button class="btn-small" onclick="modifyScore(${student.id}, -5)">-5分</button>
+            <button class="btn-small reset-btn" onclick="deleteStudent(${student.id})">删除</button>
+          </td>
+          <td>
+            <div class="action-buttons">
+              <button class="btn-small ${student.attendance === 'present' ? 'attendance-btn' : ''}" 
+                onclick="updateAttendance(${student.id}, 'present')" title="出席(+10分)">
+                <span class="status-badge present" style="${statusBadgeStyle}">出席</span>
+              </button>
+              <button class="btn-small ${student.attendance === 'absent' ? 'attendance-btn' : ''}" 
+                onclick="updateAttendance(${student.id}, 'absent')" title="缺席(-10分)">
+                <span class="status-badge absent" style="${statusBadgeStyle}">缺席</span>
+              </button>
+              <button class="btn-small ${student.attendance === 'late' ? 'attendance-btn' : ''}" 
+                onclick="updateAttendance(${student.id}, 'late')" title="迟到(-5分)">
+                <span class="status-badge late" style="${statusBadgeStyle}">迟到</span>
+              </button>
+            </div>
+            <div class="current-status ${statusClass}" style="margin-top: 5px; font-size: 12px;">
+              当前: ${statusText}
+            </div>
+          </td>
+        `;
+        
+        tbody.appendChild(row);
+      });
+    }
+    
+    // 重置所有数据
+    function resetAllData() {
+      if (confirm('您确定要重置所有数据吗？此操作不可恢复！')) {
+        students = [];
+        saveToLocalStorage();
+        renderTable();
+      }
+    }
+    
+    // 监听回车键添加学生
+    document.getElementById('studentName').addEventListener('keypress', function(event) {
+      if (event.key === 'Enter') {
+        addStudent();
+      }
+    });
+  </script>
+</body>
+</html>
